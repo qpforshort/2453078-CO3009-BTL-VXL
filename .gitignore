@@ -1,0 +1,41 @@
+# Internal working documents: preserve locally, exclude from Git
+SPEC.md
+PIN_MAP.md
+PROGRESS.md
+
+# Scratch work and generated host build directories
+/work/
+build/
+build-*/
+cmake-build-*/
+
+# CubeIDE and IDE workspace/build output
+Debug/
+Release/
+.metadata/
+.vs/
+
+# Generated objects, firmware images, executables and linker/debug output
+*.o
+*.obj
+*.d
+*.elf
+*.hex
+*.bin
+*.map
+*.list
+*.su
+*.exe
+*.dll
+*.pdb
+*.ilk
+*.lib
+*.exp
+*.a
+*.out
+
+# Extensionless host test executables
+test_host
+test_p3
+
+# Keep Core/, tests/, .ioc, .project, .cproject and .settings/ tracked.
