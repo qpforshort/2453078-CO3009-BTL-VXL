@@ -2,10 +2,10 @@
 
 A two-direction traffic light controller for the XNUCLEO-F103RB.
 
-This commit adds an O(1) scheduler and software timers. Host tests use the same source files as the firmware modules in `Core/`.
+The project includes an O(1) scheduler, software timers, and Automatic, Manual and Tuning modes. Host tests use the same source files as the firmware modules in `Core/`.
 
-The scheduler test suite has been built on a PC but has not been run. ARM build and board testing are not confirmed.
+The FSM suite passed all 10 test groups on a PC in this layout. The standalone scheduler suite has been built but has not been run. ARM build and board testing are not confirmed.
 
-See the [host test guide](tests/host/p2/README.md) and [test runner](tests/host/p2/run_host.cmd).
+See the [scheduler test guide](tests/host/p2/README.md) and [FSM design and tests](tests/host/p3/P3_REPORT.md) for test commands and provisional design choices.
 
 Firmware build and flashing instructions will be added during integration.
