@@ -40,3 +40,6 @@ test_host
 test_p3
 
 # Keep Core/, tests/, .ioc, .project, .cproject and .settings/ tracked.
+
+Diagnostic/
+Application/

@@ -22,6 +22,8 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "firmware_app.h"
+#include "scheduler.h"
 
 /* USER CODE END Includes */
 
@@ -93,10 +95,11 @@ int main(void)
   MX_I2C1_Init();
   MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
-  /* P4A configuration baseline: output LOW and input NOPULL are unmeasured.
-   * Do not interpret these levels as lamp colors or button polarity.
-   * TIM2 is configured for 10 ms; starting it and connecting the scheduler
-   * belong to firmware integration. No application I/O adapter runs here. */
+  /* Timer starts only after scheduler, timers, adapters and tasks are ready. */
+  if (firmware_init() != SCH_OK) Error_Handler();
+  __HAL_TIM_SET_COUNTER(&htim2, 0U);
+  __HAL_TIM_CLEAR_FLAG(&htim2, TIM_FLAG_UPDATE);
+  if (HAL_TIM_Base_Start_IT(&htim2) != HAL_OK) Error_Handler();
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -106,6 +109,7 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    firmware_dispatch();
   }
   /* USER CODE END 3 */
 }
@@ -289,6 +293,11 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+  if (htim->Instance == TIM2) SCH_Update();
+}
+
 
 /* USER CODE END 4 */
 
