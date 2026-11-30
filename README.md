@@ -9,8 +9,8 @@ Import this repository as an existing project in STM32CubeIDE. Select **Build Co
 
 ELFs: `Diagnostic/CO3009_TrafficLight_2453078.elf` and `Application/CO3009_TrafficLight_2453078.elf`. Firmware inputs are Core/ and Drivers/; host tests stay in tests/.
 
-Serial Wire and I2C1 PB8/PB9 are retained. TIM2 has a nominal 10 ms period (8 MHz timer clock, PSC 7999, ARR 9) and starts after initialization. Its callback only calls SCH_Update. Main dispatches tasks without HAL_Delay. LOW/NOPULL startup levels remain provisional. LCD output currently updates RAM only; real display/sensor I2C work belongs to P4C.
+Serial Wire and I2C1 PB8/PB9 are retained. TIM2 has a nominal 10 ms period (8 MHz timer clock, PSC 7999, ARR 9) and starts after initialization. Its callback only calls SCH_Update. Main dispatches tasks without HAL_Delay. LOW/NOPULL startup levels remain provisional. P4C adds cooperative I2C scan in Diagnostic and DHT20 acquisition in Application. LCD output remains RAM-only because its model/address are unknown. See the [P4C guide](tests/host/p4c/README.md).
 
-Verification on 2026-11-30: P4B host PASS 6/6, P3 regression PASS 10/10, both ARM builds 0 errors/0 warnings. The standalone P2 suite previously built but remains unexecuted. Proteus and physical-board tests have not run.
+Verification on 2026-11-30: P4C Diagnostic/Application ARM builds passed with 0 errors/0 warnings. P4C host compile/link and static analysis passed; Device Guard blocked runtime. Previous P4B 6/6 and P3 10/10 host results were not rerun in P4C. The standalone P2 suite previously built but remains unexecuted. Proteus and physical-board tests have not run.
 
 See [P4B integration and tests](tests/host/p4b/README.md), [P2 tests](tests/host/p2/README.md), and [P3 design](tests/host/p3/P3_REPORT.md).

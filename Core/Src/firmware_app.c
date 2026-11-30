@@ -1,4 +1,5 @@
 #include "firmware_app.h"
+#include "module_io.h"
 #include "board_io.h"
 #include "scheduler.h"
 #include "software_timer.h"
@@ -20,6 +21,7 @@ uint8_t firmware_init(void)
     SCH_Init();
     software_timer_init();
     board_io_init(&BOARD_CONFIG);
+    module_io_init(SCH_GetTicks(), FW_DIAGNOSTIC);
 #if !FW_DIAGNOSTIC
     if(board_ready && app_init()!=SCH_OK) return SCH_ERROR;
 #endif
@@ -29,4 +31,8 @@ uint8_t firmware_init(void)
 #endif
     return SCH_OK;
 }
-void firmware_dispatch(void) { SCH_Dispatch_Tasks(); }
+void firmware_dispatch(void)
+{
+    SCH_Dispatch_Tasks();
+    module_io_service(SCH_GetTicks()); /* One bounded I2C step, main only. */
+}
