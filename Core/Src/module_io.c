@@ -2,7 +2,6 @@
 #include "module_config.h"
 volatile SensorView sensor_view;
 volatile uint8_t i2c_scan_result[128],i2c_scan_address,i2c_scan_done,i2c_scan_request;
-volatile uint8_t lcd_unavailable;
 static uint8_t diag,state,waiting,buf[7];
 static uint32_t stamp,transfer_stamp,conversion_stamp;
 enum {BOOT,STATUS_CMD,STATUS_READ,SETTLE,TRIGGER,CONVERT,READ_FRAME,REST};
@@ -21,8 +20,8 @@ void module_io_init(uint32_t now,uint8_t diagnostic)
     sensor_view=(SensorView){0}; sensor_view.error=DHT_STARTING;
     for(i=0;i<128U;++i)i2c_scan_result[i]=0U;
     i2c_scan_address=8U; i2c_scan_done=0U; i2c_scan_request=0U;
-    lcd_unavailable=1U; /* API/RAM view retained; no unidentified LCD traffic. */
 }
+uint8_t module_io_busy(void) { return waiting != 0U; }
 static void begin(BusOperation op,uint8_t address,uint8_t length,uint32_t now)
 {
     transfer_stamp=now;

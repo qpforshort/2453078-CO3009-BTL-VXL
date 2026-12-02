@@ -1,7 +1,8 @@
 #include "main.h"
 #include "module_io.h"
 #include "module_config.h"
-/* STM32F1 RM0008 master sequences. Cooperative polling, never spin/wait.
+/* STM32F1 RM0008 master sequences. Cooperative polling except for the bounded
+ * final receive critical section required by ES096 below.
  * This port exclusively owns I2C1 after MX_I2C1_Init; NVIC I2C IRQs stay off.
  * No HAL blocking transfer or HAL *_IT BUSY wait enters the light task. */
 static uint8_t active,stage,address7,count,index;
@@ -19,7 +20,9 @@ static void reset_controller(void)
 void module_bus_cancel(void) {reset_controller();active=0U;}
 uint8_t module_bus_start(BusOperation op,uint8_t address,uint8_t *data,uint8_t length)
 {
-    if(active || address<8U || address>0x77U || (op!=BUS_PROBE && (!data || (length!=1U && length!=3U && length!=7U))))return 0U;
+    if(active || address<8U || address>0x77U || op>BUS_RX ||
+       (op!=BUS_PROBE && !data) || (op==BUS_TX && (length==0U || length>8U)) ||
+       (op==BUS_RX && length!=1U && length!=3U && length!=7U))return 0U;
     operation=op;address7=address;buffer=data;count=length;index=stage=0U;
     started=HAL_GetTick();active=1U;terminal=BUS_PENDING;return 1U;
 }
@@ -64,13 +67,29 @@ BusResult module_bus_poll(void)
             buffer[index++]=(uint8_t)I2C1->DR;terminal=BUS_OK;stage=5U;
         } else if(left>3U && (sr&I2C_SR1_RXNE))buffer[index++]=(uint8_t)I2C1->DR;
         else if(left==3U && (sr&I2C_SR1_BTF)) {
+            /* ES096 §2.8.2: mask from the N-2 read through STOP and N-1.
+             * SysTick hardware keeps counting with IRQ masked. Bound the
+             * stretch window to 1/4 of the configured 1 ms HAL tick. */
+            const uint32_t span=SysTick->LOAD+1U;
+            uint32_t spins=4096U;
             mask=__get_PRIMASK();__disable_irq();
-            I2C1->CR1&=~I2C_CR1_ACK;buffer[index++]=(uint8_t)I2C1->DR;
+            I2C1->CR1&=~I2C_CR1_ACK;
+            const uint32_t start=SysTick->VAL;
+            buffer[index++]=(uint8_t)I2C1->DR;
+            while(!(I2C1->SR1&I2C_SR1_BTF)) {
+                const uint32_t now=SysTick->VAL;
+                const uint32_t elapsed=start>=now?start-now:start+span-now;
+                if(elapsed>=span/4U || --spins==0U) {
+                    __set_PRIMASK(mask);
+                    module_bus_cancel();
+                    return BUS_TIMEOUT;
+                }
+            }
+            I2C1->CR1|=I2C_CR1_STOP;
+            buffer[index++]=(uint8_t)I2C1->DR;
             __set_PRIMASK(mask);
-        } else if(left==2U && (sr&I2C_SR1_BTF)) {
-            mask=__get_PRIMASK();__disable_irq();I2C1->CR1|=I2C_CR1_STOP;
-            buffer[index++]=(uint8_t)I2C1->DR;buffer[index++]=(uint8_t)I2C1->DR;
-            __set_PRIMASK(mask);terminal=BUS_OK;stage=5U;
+            buffer[index++]=(uint8_t)I2C1->DR;
+            terminal=BUS_OK;stage=5U;
         }
     }
     return BUS_PENDING;

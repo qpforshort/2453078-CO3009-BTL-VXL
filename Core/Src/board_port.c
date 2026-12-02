@@ -22,5 +22,8 @@ void board_write_lamp(uint8_t road,uint8_t bits)
 void board_blink(void)
 {
     HAL_GPIO_TogglePin(LED_PA5_GPIO_Port,LED_PA5_Pin);
+}
+void board_blink_slow(void)
+{
     HAL_GPIO_TogglePin(LED_PC9_GPIO_Port,LED_PC9_Pin);
 }

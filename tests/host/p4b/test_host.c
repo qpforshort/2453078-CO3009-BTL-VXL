@@ -45,6 +45,20 @@ int main(void)
     board_poll(UINT32_MAX-1U); board_poll(UINT32_MAX);
     raw=28U; sample(0U,3U); assert(buttons_take_press()==3U);
     puts("PASS tick wrap and simultaneous buttons");
+    raw=31U; board_io_init(&fixture); sample(0U,5U);
+    raw=30U; sample(6U,88U);
+    assert(board_take_long_press()==0U);
+    board_poll(89U); assert(board_take_long_press()==1U);
+    sample(90U,180U); assert(board_take_long_press()==0U);
+    raw=31U; sample(181U,184U);
+    raw=30U; sample(185U,188U); sample(240U,330U);
+    assert(board_take_long_press()==0U);
+    raw=31U; sample(331U,334U);
+    raw=30U; sample(335U,338U);
+    board_io_init(&fixture); /* A held key must not survive reinitialization. */
+    sample(1000U,1100U);
+    assert(buttons_take_press()==0U && board_take_long_press()==0U);
+    puts("PASS long press once per hold, no inference across a sampling gap");
     traffic_set(0U,GREEN); traffic_set(1U,GREEN);
     assert(outputs[0]==1U && outputs[1]==0U);
     traffic_set(0U,RED); traffic_set(1U,GREEN);
@@ -59,6 +73,6 @@ int main(void)
     for(unsigned t=0U;t<4U;++t) {SCH_Update(); SCH_Dispatch_Tasks();}
     assert(g_app.mode==MODE_MANUAL);
     puts("PASS real scheduler/timers/FSM with debounced GPIO fixture");
-    puts("RESULT: 6/6 P4B adapter groups PASS (synthetic electrical fixture)");
+    puts("RESULT: 7/7 P4B adapter groups PASS (synthetic electrical fixture)");
     return 0;
 }

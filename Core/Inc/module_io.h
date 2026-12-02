@@ -21,5 +21,5 @@ extern volatile SensorView sensor_view;
 /* 0=not scanned, 1=ACK, 2=NACK, 3=timeout, 4=bus error. */
 extern volatile uint8_t i2c_scan_result[128], i2c_scan_address;
 extern volatile uint8_t i2c_scan_done, i2c_scan_request;
-extern volatile uint8_t lcd_unavailable;
+uint8_t module_io_busy(void);
 #endif
