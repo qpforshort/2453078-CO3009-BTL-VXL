@@ -13,7 +13,8 @@ extern volatile BoardConfig kit_board;
 extern volatile LcdConfig kit_lcd;
 extern volatile uint8_t kit_apply, kit_result;
 
-/* Course-kit PCF8574-style LCD profile from the peer report (PDF pp. 32-35).
+/* Course-kit PCF8574 profile: supplied peer report section 3.3.4 and
+ * reference repo board_config.h (TV3_LCD_ADDRESS=0x21).
  * Address is 7-bit. P1/RW stays low in the driver. */
 static const LcdConfig KIT_LCD_DEFAULT = {
 #if defined(FW_DIAGNOSTIC) && FW_DIAGNOSTIC == 0

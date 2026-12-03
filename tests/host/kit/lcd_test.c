@@ -4,10 +4,13 @@
 #include <stdio.h>
 #include <string.h>
 static uint8_t active, fails, address, count, *buffer;
-static uint8_t payload[8], seen_pcf3, seen_pcf6, seen_rgb;
+static uint8_t payload[8], seen_pcf3, seen_rgb;
 static uint8_t cursor;
 static char screen[LCD_CELLS];
-static unsigned calls;
+static unsigned calls, pcf_count, pcf_byte_count;
+static uint8_t high_nibble, high_rs;
+static const uint8_t init_nibbles[] = {3U, 3U, 3U, 2U};
+static const uint8_t init_bytes[] = {0x28U, 0x08U, 0x01U, 0x06U, 0x0cU};
 uint8_t module_bus_start(BusOperation op, uint8_t a, uint8_t *data, uint8_t n)
 {
     assert(!active && op == BUS_TX && n <= sizeof payload);
@@ -28,15 +31,30 @@ BusResult module_bus_poll(void)
     } else if (address == 0x30U || address == 0x62U) {
         assert(count == 2U); seen_rgb = 1U;
     } else {
-        assert(address == 0x27U);
-        assert(count == 3U || count == 6U);
-        for (unsigned i = 0; i < count; i += 3) {
-            assert(payload[i] == payload[i + 2]);
-            assert((payload[i] & 0x06U) == 0U);
-            assert(payload[i + 1] == (uint8_t)(payload[i] | 4U));
+        assert(address == 0x21U);
+        assert(count == 3U);
+        assert(payload[0] == payload[2]);
+        assert((payload[0] & 0x06U) == 0U); /* E and R/W low at rest. */
+        assert(payload[1] == (uint8_t)(payload[0] | 4U));
+        assert(payload[0] & 8U); /* Backlight. */
+        seen_pcf3 = 1U;
+        uint8_t n = (uint8_t)(payload[0] >> 4);
+        uint8_t rs = (uint8_t)(payload[0] & 1U);
+        if (pcf_count < 4U) {
+            assert(!rs && n == init_nibbles[pcf_count]);
+        } else if ((pcf_count & 1U) == 0U) {
+            high_nibble = n; high_rs = rs;
+        } else {
+            uint8_t value = (uint8_t)((high_nibble << 4) | n);
+            assert(rs == high_rs);
+            if (pcf_byte_count < sizeof init_bytes)
+                assert(!rs && value == init_bytes[pcf_byte_count]);
+            ++pcf_byte_count;
+            if (!rs && (value & 0x80U))
+                cursor = (uint8_t)((value & 0x40U) ? 16U + (value & 15U) : value & 15U);
+            if (rs && cursor < sizeof screen) screen[cursor++] = (char)value;
         }
-        if (count == 3U) seen_pcf3 = 1U;
-        else seen_pcf6 = 1U;
+        ++pcf_count;
     }
     return BUS_OK;
 }
@@ -54,13 +72,33 @@ int main(void)
     assert(!calls && lcd_status == LCD_OFF);
     c.profile = LCD_PCF8574; c.address = 0x38;
     assert(!lcd_config_valid(&c));
-    c.address = 0x27; c.enable = c.rs;
+    c.address = 0x21; c.enable = c.rs;
     assert(!lcd_config_valid(&c)); c.enable = 2U;
     assert(lcd_config_valid(&c));
     lcd_init(&c, 0); lcd_render(0, 0, 0, 0, 0, 1);
     run(0, 50);
-    assert(lcd_status == LCD_READY && seen_pcf3 && seen_pcf6);
-    puts("PASS LCD disabled guard, PCF validation, 4-bit init and E pulses");
+    assert(lcd_status == LCD_READY && seen_pcf3 && pcf_byte_count >= sizeof init_bytes);
+    assert(!memcmp(screen, "CO3009 DIAG     ", 16));
+    assert(!memcmp(screen+16, "LCD CHECK       ", 16));
+    puts("PASS reference 0x21 address, exact nibble/init sequence, E pulses and PCF text");
+
+    /* Fail the low nibble after a successful high nibble. The cell must
+     * not be marked as displayed; recovery must restart the full setup. */
+    lcd_render(&app, 0, 0, 0, 0, 0);
+    lcd_service(50); assert(active && lcd_busy());
+    lcd_service(50); assert(active && lcd_busy());
+    fails = 1U;
+    lcd_service(50);
+    assert(lcd_status == LCD_IO_ERROR && lcd_bus_error == BUS_NACK);
+    assert(!active && !lcd_busy());
+    pcf_count = pcf_byte_count = 0U;
+    unsigned before_retry = calls;
+    run(51, 90); assert(calls == before_retry);
+    run(141, 70);
+    assert(lcd_status == LCD_READY);
+    assert(!memcmp(screen, "AUTO            ", 16));
+    assert(!memcmp(screen+16, "Sensor waiting  ", 16));
+    puts("PASS low-nibble NACK releases ownership, retries setup and redraws PCF text");
 
     c.profile = LCD_GROVE_RGB_V5; c.address = 0x3e;
     lcd_init(&c, 100); lcd_render(&app, -1234, 5678, 1, 1, 0);

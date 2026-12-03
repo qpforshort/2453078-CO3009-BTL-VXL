@@ -10,5 +10,6 @@
 #define DHT_PERIOD_TICKS 200U
 #define DHT_STALE_TICKS 500U
 #define MODULE_TRANSFER_TICKS 5U
-#define I2C_TRANSFER_TIMEOUT_MS 30U
+/* Same HAL timeout argument as the reference LCD/DHT20 drivers. */
+#define I2C_TRANSFER_TIMEOUT_MS 2U
 #endif

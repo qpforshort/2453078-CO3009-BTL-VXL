@@ -12,6 +12,7 @@ volatile uint8_t lcd_status, lcd_bus_error;
 static LcdConfig cfg;
 static char desired[LCD_CELLS], shown[LCD_CELLS];
 static uint8_t tx[6], initializing, step, waiting, cell_index, sent;
+static uint8_t second_half;
 static uint32_t stamp;
 enum { LCD_TX_INIT = 1, LCD_TX_CURSOR, LCD_TX_DATA };
 static uint8_t cursor;
@@ -43,6 +44,7 @@ void lcd_init(const LcdConfig *c, uint32_t now)
     cursor = LCD_CELLS;
     initializing = 1U;
     step = waiting = 0U;
+    second_half = 0U;
     stamp = now;
     lcd_bus_error = BUS_OK;
     lcd_status = cfg.profile == LCD_DISABLED ? LCD_OFF : LCD_STARTING;
@@ -66,7 +68,11 @@ static uint8_t send_lcd(uint8_t value, uint8_t data, uint8_t raw_nibble)
     if (cfg.profile == LCD_PCF8574) {
         nibble(tx, raw_nibble ? value : (uint8_t)(value >> 4), data);
         if (!raw_nibble) nibble(tx + 3, value & 15U, data);
-        return module_bus_start(BUS_TX, cfg.address, tx, raw_nibble ? 3U : 6U);
+        /* Match the reference: one 3-byte E-low/high/low transfer per
+         * nibble, high nibble first. Retain ownership until both finish. */
+        if (!module_bus_start(BUS_TX, cfg.address, tx, 3U)) return 0U;
+        second_half = raw_nibble ? 0U : 1U;
+        return 1U;
     }
     tx[0] = data ? 0x40U : 0x80U;
     tx[1] = value;
@@ -88,6 +94,12 @@ void lcd_service(uint32_t now)
         uint8_t job = waiting;
         BusResult result = module_bus_poll();
         if (result == BUS_PENDING) return;
+        if (result == BUS_OK && second_half) {
+            second_half = 0U;
+            if (module_bus_start(BUS_TX, cfg.address, tx + 3, 3U)) return;
+            result = BUS_ERROR;
+        }
+        second_half = 0U;
         waiting = 0U;
         if (result != BUS_OK) {
             lcd_status = LCD_IO_ERROR;

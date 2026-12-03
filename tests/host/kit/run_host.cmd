@@ -10,6 +10,10 @@ set "OUT=%ROOT%\work\kit-host"
 set "SRC=%ROOT%\Core\Src"
 if not exist "%OUT%" mkdir "%OUT%"
 pushd "%OUT%" || exit /b 1
+cl /nologo /TC /std:c11 /W4 /WX /I"%~dp0hal_mock" /I"%ROOT%\Core\Inc" "%SRC%\module_bus.c" "%~dp0hal_bus_test.c" /Fe:hal_bus_test.exe
+if errorlevel 1 goto failed
+hal_bus_test.exe
+if errorlevel 1 goto failed
 cl /nologo /TC /std:c11 /W4 /WX /I"%ROOT%\Core\Inc" "%SRC%\lcd.c" "%~dp0lcd_test.c" /Fe:lcd_test.exe
 if errorlevel 1 goto failed
 lcd_test.exe
